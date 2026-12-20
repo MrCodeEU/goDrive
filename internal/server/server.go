@@ -38,6 +38,13 @@ type Server struct {
 	eventsSubs    map[int64]map[chan WebhookEvent]struct{}
 	demoUploadsMu sync.Mutex
 	demoUploads   map[string]demoUploadMeta
+	uploadLocksMu sync.Mutex
+	uploadLocks   map[string]*uploadLock
+}
+
+type uploadLock struct {
+	mu   sync.Mutex
+	refs int
 }
 
 func New(cfg config.Config, st *store.Store, fileService *files.Service, log *slog.Logger) *Server {
@@ -51,12 +58,35 @@ func New(cfg config.Config, st *store.Store, fileService *files.Service, log *sl
 		previewSem:  make(chan struct{}, previewWorkerLimit(cfg.PreviewWorkers)),
 		eventsSubs:  make(map[int64]map[chan WebhookEvent]struct{}),
 		demoUploads: make(map[string]demoUploadMeta),
+		uploadLocks: make(map[string]*uploadLock),
 	}
 	server.httpServer = &http.Server{
 		Addr:    cfg.Addr,
 		Handler: server.routes(),
 	}
 	return server
+}
+
+func (s *Server) lockUpload(id string) func() {
+	s.uploadLocksMu.Lock()
+	lock := s.uploadLocks[id]
+	if lock == nil {
+		lock = &uploadLock{}
+		s.uploadLocks[id] = lock
+	}
+	lock.refs++
+	s.uploadLocksMu.Unlock()
+
+	lock.mu.Lock()
+	return func() {
+		lock.mu.Unlock()
+		s.uploadLocksMu.Lock()
+		lock.refs--
+		if lock.refs == 0 && s.uploadLocks[id] == lock {
+			delete(s.uploadLocks, id)
+		}
+		s.uploadLocksMu.Unlock()
+	}
 }
 
 func (s *Server) ListenAndServe() error {

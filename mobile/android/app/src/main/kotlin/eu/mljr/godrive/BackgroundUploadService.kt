@@ -284,9 +284,19 @@ class BackgroundUploadService : Service() {
     }
 
     private fun resolveUrl(baseUrl: String, tusUrl: String): String {
-        if (tusUrl.startsWith("http://") || tusUrl.startsWith("https://")) return tusUrl
-        return "${baseUrl.trimEnd('/')}$tusUrl"
+        val base = URL(baseUrl.trimEnd('/'))
+        val resolved = URL(base, tusUrl)
+        if (resolved.protocol != base.protocol ||
+            resolved.host != base.host ||
+            effectivePort(resolved) != effectivePort(base)
+        ) {
+            error("Upload endpoint returned a cross-origin Location")
+        }
+        return resolved.toString()
     }
+
+    private fun effectivePort(url: URL): Int =
+        if (url.port >= 0) url.port else url.defaultPort
 
     private fun encode(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
 

@@ -53,7 +53,7 @@ class TusClient {
     if (location == null || location.isEmpty) {
       throw const ApiException(0, 'Upload endpoint did not return Location');
     }
-    return location;
+    return _normalizeTusUrl(location);
   }
 
   // Resume: HEAD to get current offset.
@@ -152,10 +152,19 @@ class TusClient {
   }
 
   Uri _resolveUrl(String tusUrl) {
-    if (tusUrl.startsWith('http://') || tusUrl.startsWith('https://')) {
-      return Uri.parse(tusUrl);
+    return Uri.parse(_normalizeTusUrl(tusUrl));
+  }
+
+  String _normalizeTusUrl(String tusUrl) {
+    final base =
+        Uri.parse(api.baseUrl.trimRight().replaceAll(RegExp(r'/$'), ''));
+    final resolved = base.resolve(tusUrl);
+    if (resolved.scheme != base.scheme ||
+        resolved.host != base.host ||
+        resolved.port != base.port) {
+      throw const ApiException(
+          0, 'Upload endpoint returned a cross-origin Location');
     }
-    final base = api.baseUrl.trimRight().replaceAll(RegExp(r'/$'), '');
-    return Uri.parse('$base$tusUrl');
+    return resolved.toString();
   }
 }

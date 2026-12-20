@@ -29,11 +29,20 @@ func (s *Store) GetUpload(ctx context.Context, id string) (Upload, error) {
 }
 
 func (s *Store) UpdateUploadOffset(ctx context.Context, id string, offset int64) error {
+	return s.UpdateUploadOffsetFrom(ctx, id, -1, offset)
+}
+
+func (s *Store) UpdateUploadOffsetFrom(ctx context.Context, id string, previousOffset int64, offset int64) error {
+	where := `WHERE id = ? AND completed_at IS NULL`
+	args := []any{offset, nowString(), id}
+	if previousOffset >= 0 {
+		where += ` AND offset = ?`
+		args = append(args, previousOffset)
+	}
 	result, err := s.db.ExecContext(ctx, `
 		UPDATE uploads
 		SET offset = ?, updated_at = ?
-		WHERE id = ? AND completed_at IS NULL
-	`, offset, nowString(), id)
+		`+where, args...)
 	if err != nil {
 		return err
 	}

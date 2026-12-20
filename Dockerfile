@@ -23,12 +23,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libreoffice \
     poppler-utils \
     && rm -rf /var/lib/apt/lists/*
+RUN groupadd --system --gid 10001 godrive \
+    && useradd --system --uid 10001 --gid godrive --home-dir /nonexistent --shell /usr/sbin/nologin godrive \
+    && mkdir -p /data /appdata /tmp/godrive \
+    && chown -R 10001:10001 /data /appdata /tmp/godrive
 
 COPY --from=build /godrive /usr/local/bin/godrive
 
 VOLUME ["/data", "/appdata"]
 EXPOSE 8080
 
+ENV HOME=/tmp
+ENV TMPDIR=/tmp
 ENV GODRIVE_ADDR=0.0.0.0:8080
 ENV GODRIVE_DATA_ROOT=/data
 ENV GODRIVE_APPDATA_DIR=/appdata
@@ -44,4 +50,5 @@ ENV GODRIVE_UPLOAD_TTL=48h
 ENV GODRIVE_WEBHOOK_WORKERS=4
 ENV GODRIVE_PREVIEW_WORKERS=0
 
+USER 10001:10001
 ENTRYPOINT ["/usr/local/bin/godrive"]

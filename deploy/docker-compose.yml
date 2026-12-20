@@ -6,6 +6,15 @@ services:
     restart: unless-stopped
     ports:
       - "8080:8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 1024
+    mem_limit: 2g
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=1770,size=512m
     volumes:
       # User files — back this up.
       - /mnt/user/godrive/data:/data

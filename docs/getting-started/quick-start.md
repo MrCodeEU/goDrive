@@ -20,7 +20,6 @@ Edit `.env` and set at minimum:
 ```bash
 GODRIVE_BOOTSTRAP_ADMIN_PASSWORD=change-me   # (1)
 GODRIVE_DATA_ROOT=/path/to/your/files        # (2)
-GODRIVE_ADDR=0.0.0.0:8121
 ```
 
 1. Change this before first run. The bootstrap admin is created on first startup.
@@ -32,7 +31,7 @@ GODRIVE_ADDR=0.0.0.0:8121
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
-Open [http://localhost:8121](http://localhost:8121) and log in with the admin credentials you set.
+Open [http://localhost:8080](http://localhost:8080) and log in with the admin credentials you set.
 
 ## 3. Local development (no Docker)
 

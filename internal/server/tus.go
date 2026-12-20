@@ -163,6 +163,9 @@ func (s *Server) tusPatch(w http.ResponseWriter, r *http.Request, user store.Use
 		return
 	}
 
+	unlock := s.lockUpload(r.PathValue("id"))
+	defer unlock()
+
 	upload, ok := s.uploadForUser(w, r, user)
 	if !ok {
 		return
@@ -213,7 +216,8 @@ func (s *Server) tusPatch(w http.ResponseWriter, r *http.Request, user store.Use
 		}
 	}
 
-	if err := s.store.UpdateUploadOffset(r.Context(), upload.ID, newOffset); err != nil {
+	if err := s.store.UpdateUploadOffsetFrom(r.Context(), upload.ID, upload.Offset, newOffset); err != nil {
+		_ = file.Truncate(upload.Offset)
 		writeError(w, statusForError(err), "failed to update upload")
 		return
 	}
@@ -236,6 +240,9 @@ func (s *Server) tusDelete(w http.ResponseWriter, r *http.Request, user store.Us
 		writeError(w, http.StatusPreconditionFailed, "missing or unsupported Tus-Resumable header")
 		return
 	}
+	unlock := s.lockUpload(r.PathValue("id"))
+	defer unlock()
+
 	upload, ok := s.uploadForUser(w, r, user)
 	if !ok {
 		return

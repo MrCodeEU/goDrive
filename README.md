@@ -1,312 +1,129 @@
 # goDrive
 
-Self-hosted file manager for families. Filesystem is the source of truth. SQLite stores metadata only — sessions, index, trash records, upload state. Everything is rebuildable from disk.
+Self-hosted file management for private servers. goDrive keeps your files as normal files on disk, uses SQLite only for rebuildable metadata and operational state, and gives you a web UI plus Android/iOS apps for browsing, previews, search, and resumable uploads.
 
-## Project Status
+> Status: pre-release. Core web, backend, demo, and mobile flows are usable, but store publishing, wider physical-device testing, and long-running deployment validation are still in progress. See [Release Readiness](docs/release-readiness.md) and [todo.md](todo.md).
 
-goDrive is still pre-release software. The core web/backend/demo flows are usable, but store publishing, wider device testing, long-running deployment testing, and some open source project polish are still in progress. Track the remaining work in `todo.md`.
+goDrive is intended for small private deployments where you control the server and storage. It is not hosted cloud storage and is not designed as a public multi-tenant SaaS.
 
-Do not expose a personal deployment directly to the public internet without TLS, backups, rate limits, and a reverse proxy configuration you understand. The intended production model is a small private self-hosted instance, not a public multi-tenant SaaS.
+## Screenshots
+
+Screenshots are not committed yet. The release asset placeholders live under:
+
+- [Web screenshots](docs/assets/screenshots/web/README.md)
+- [Android screenshots](docs/assets/screenshots/android/README.md)
+- [iOS screenshots](docs/assets/screenshots/ios/README.md)
+
+Recommended first set:
+
+| Web file browser | Web preview | Mobile files | Upload queue |
+| --- | --- | --- | --- |
+| `docs/assets/screenshots/web/files.png` | `docs/assets/screenshots/web/preview.png` | `docs/assets/screenshots/android/files.png` | `docs/assets/screenshots/android/upload-queue.png` |
 
 ## Features
 
-**Web UI (Svelte/SVAR)**
-- File browser with list and grid views, drag-and-drop upload, breadcrumb navigation
-- Image lightbox with zoom, pan, prev/next, original/preview toggle
-- In-browser video player, PDF viewer (native), text/Markdown preview, RAW/Office cached previews
-- Upload queue with TUS resume, per-file progress, persistence across reloads
-- Trash management, search (indexed filename/path), admin modal
+- Web file browser with list/grid views, breadcrumbs, drag-and-drop upload, search, trash, and admin tools.
+- Previews for images, RAW photos, video poster frames, PDFs, Office documents, text, Markdown, and basic 3D files.
+- TUS resumable uploads with conflict-safe finalization and persistent client-side queues.
+- Android and iOS apps for browsing, previews, uploads, search, and admin actions.
+- Filesystem-first storage model: user files remain ordinary files under configured roots.
+- Watcher plus reconciliation scanner for changes made outside goDrive, such as SMB, rsync, or shell access.
+- WebDAV, CLI operations, webhooks, API keys, and an OpenAPI-documented HTTP API.
+- Private-deployment security controls: Argon2id password hashing, CSRF protection for cookie writes, login/auth rate limits, HSTS support, and webhook egress controls.
 
-**Backend**
-- TUS resumable uploads with atomic finalization and conflict suffix
-- Inode-based thumbnail cache — stable across renames/moves on the same filesystem
-- Post-upload thumbnail generation (all warmup sizes generated asynchronously after each upload)
-- Cached previews for images, RAW photos, video poster frames, PDFs, and Office documents
-- Login rate limiting, CSRF protection, Argon2id password hashing
-- Webhook/event API: subscribers receive `upload.complete`, `file.moved`, `file.deleted`, `file.restored` events with HMAC-SHA256 signature
-- Periodic reconciliation scanner + fsnotify watcher for external changes (SMB, rsync, shell)
-- Folder listing pagination (offset/limit) with load-more
-- Graceful shutdown: in-flight requests drain for up to 15 s on SIGTERM
-- Hourly expired-session cleanup; upload cleanup every 6 h
-- SQLite WAL mode with 8 concurrent connections for read parallelism
-
-**Mobile (Flutter)**
-- Android/iOS app: file browser (list + grid), image viewer, in-app video player
-- TUS upload queue with resume, wakelock during active uploads
-- Android foreground-service and iOS background URLSession upload options for selected files
-- Admin screen: stats, reindex/warmup jobs, user management, webhook management
-
-**Deployment**
-- Docker: multi-stage build, multi-arch (`amd64`/`arm64`), `ghcr.io` publish on version tags
-- Unraid/NAS: docker-compose in `deploy/` with clear data/appdata/cache volume separation
+See the [feature support matrix](docs/feature-support.md) for web, mobile, WebDAV, and CLI parity.
 
 ## Quick Start
 
-Copy `.env.example` to `.env` and set at minimum:
+For local development:
 
 ```sh
-GODRIVE_BOOTSTRAP_ADMIN_PASSWORD=change-me
-GODRIVE_DATA_ROOT=/path/to/your/files
-GODRIVE_ADDR=0.0.0.0:8121
-```
+export GODRIVE_BOOTSTRAP_ADMIN_PASSWORD=change-me
+export GODRIVE_DATA_ROOT=/tmp/godrive-data
+export GODRIVE_APPDATA_DIR=/tmp/godrive-appdata
+export GODRIVE_ADDR=127.0.0.1:8121
 
-Then:
-
-```sh
-make run          # backend on :8121
-make web-dev      # Svelte dev server on :5173 (proxies /api to :8121)
+make run
+make web-dev
 ```
 
 Open `http://127.0.0.1:5173/files`.
 
-## Docker
+For Docker:
 
 ```sh
-# Local dev
-docker compose -f deploy/docker-compose.local.yml up
-
-# Production (edit volume paths first)
-docker compose -f deploy/docker-compose.yml up -d
+export GODRIVE_BOOTSTRAP_ADMIN_PASSWORD=change-me
+docker compose -f deploy/docker-compose.local.yml up --build
 ```
 
-Release images are published to `ghcr.io/<owner>/godrive` on `v*` tags.
+Open `http://localhost:8080`.
 
-For a disposable public demo deployment, use the hardened demo compose profile in `deploy/docker-compose.demo.yml`; see `docs/demo-instance.md`.
+Published release images are expected at `ghcr.io/mrcodeeu/godrive` on version tags. Until the first public image is published, use the checked-in compose files that build from source. Production compose examples live in [Deployment](docs/getting-started/deployment.md).
 
-For private production deployments, run goDrive behind a reverse proxy that terminates HTTPS, sets sane request/body limits, and forwards the expected headers. Set `GODRIVE_COOKIE_SECURE=true` and enable HSTS when the site is HTTPS-only. Keep `/data`, durable appdata, and trash on storage that is backed up.
+## Production Notes
 
-## CI and Local Workflow Checks
+Before using real data:
 
-Hosted GitHub Actions are kept focused on release orchestration, scheduled security checks, Docker publishing, and iOS/macOS builds. Routine Linux workflow checks should be run locally first with `make` and `act`; see [Local CI and GitHub Actions](docs/ci-local.md).
+- Run behind an HTTPS reverse proxy.
+- Set `GODRIVE_COOKIE_SECURE=true` for HTTPS-only deployments.
+- Back up `/data` and durable appdata, including SQLite state and trash metadata.
+- Keep preview cache and incomplete upload staging separate from durable backups where practical.
+- Do not expose the service directly to the public internet without rate limits, body-size limits, TLS, and a clear recovery plan.
 
-The REST/SSE/TUS API contract lives in [OpenAPI](docs/openapi.yaml). Web schema types are generated from it, and Flutter model drift is checked locally; see [API Contract](docs/api-contract.md).
+The intended threat model and manual release gate are documented in [Security Audit Plan](docs/security-audit.md) and [Manual Test Plan](docs/manual-test-plan.md).
 
-For a high-level system overview, see [Architecture](docs/architecture.md).
+## Mobile Apps
 
-For versioning, changelog, and tag-release steps, see [Release Process](docs/release-process.md).
+Android and iOS clients are in active pre-release testing.
 
-## Mobile (Android)
+- Android package: `eu.mljr.godrive`
+- Current store path: internal testing first, then public review after physical-device upload hardening and privacy materials are complete.
+- App release process: [Mobile Store Release](docs/mobile-store-release.md)
+- Android metadata and Play listing draft: [Android Release Metadata](docs/android-release-metadata.md)
+
+Development shortcuts:
 
 ```sh
-make mobile-install   # flutter pub get
-make mobile-dev       # start emulator + backend + flutter run
-make mobile-run       # flutter run (emulator + backend already running)
-make mobile-build-android  # debug APK
+make mobile-install
+make mobile-test
+make mobile-build-android
 ```
 
-The emulator reaches the backend at `http://10.0.2.2:8121` (Android emulator maps `10.0.2.2` → host `127.0.0.1`).
+For emulator testing, Android reaches the local backend at `http://10.0.2.2:8121`.
 
-Android package metadata, permissions, versioning, and Play listing draft are tracked in [Android Release Metadata](docs/android-release-metadata.md).
+## Documentation
 
-The app-store release and testing flow is tracked in [Mobile Store Release](docs/mobile-store-release.md).
+- [Quick Start](docs/getting-started/quick-start.md)
+- [Deployment](docs/getting-started/deployment.md)
+- [Configuration](docs/getting-started/configuration.md)
+- [Architecture](docs/architecture.md)
+- [Feature Support](docs/feature-support.md)
+- [API Contract](docs/api-contract.md)
+- [OpenAPI](docs/openapi.yaml)
+- [CLI](docs/features/cli.md)
+- [Web UI](docs/features/web-ui.md)
+- [Mobile](docs/features/mobile.md)
+- [WebDAV](docs/features/webdav.md)
+- [Webhooks](docs/features/webhooks.md)
+- [Previews](docs/features/previews.md)
+- [Release Process](docs/release-process.md)
 
-## Mobile (iOS — physical device, from Linux)
+## Local Checks
 
-iOS builds run on GitHub Actions (`macos-latest`). [xtool](https://xtool.sh) (AppImage) signs and installs on Linux without Xcode.
-
-**One-time setup (Fedora Atomic):**
+Run the normal release gates before publishing or putting real data behind the server:
 
 ```sh
-# usbmuxd — required for iPhone USB communication
-rpm-ostree install usbmuxd && systemctl reboot   # skip if already installed
-
-make xtool-setup    # downloads xtool AppImage, adds Apple USB udev rule
-make xtool-auth     # Apple ID login (stored in keychain)
-make ios-devices    # plug in iPhone → tap Trust → verify it appears
+make check
+make security
+make web-e2e
+make mobile-test
+cd mobile && flutter analyze
 ```
 
-**Dev loop:**
-
-```sh
-make ios-deploy     # edit code → push to ios-dev branch → CI builds (~8-12 min) → xtool signs + installs
-make ios-refresh    # re-sign last IPA when 7-day free cert expires (no rebuild)
-```
-
-`ios-deploy` force-pushes HEAD to a scratch branch `ios-dev` — `main` is never touched during iteration.
-
-**Backend for iPhone testing** — iPhone must be on same WiFi as the laptop:
-
-```sh
-# .env
-GODRIVE_ADDR=0.0.0.0:8121
-```
-
-Connect from iPhone to `http://<laptop-LAN-IP>:8121`.
-
-## Webhooks
-
-Register a subscriber to receive file events:
-
-```sh
-TOKEN='<admin bearer token>'
-
-curl -X POST http://127.0.0.1:8121/api/webhooks \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"url":"https://sorter.internal/events","events":["upload.complete"],"description":"HEIC sorter"}'
-```
-
-Response includes a `secret` used to verify `X-GoDrive-Signature: sha256=<hmac>` on each delivery.
-
-Events: `upload.complete`, `file.moved`, `file.deleted`, `file.restored`.
-
-Empty `events` array = subscribe to all events.
-
-Webhook targets must use HTTPS and public IP ranges by default. For trusted LAN automation behind a reverse proxy, set `GODRIVE_WEBHOOK_ALLOW_HTTP=true` and/or `GODRIVE_WEBHOOK_ALLOW_PRIVATE=true` intentionally; do not enable these for a public demo instance.
-
-Test a subscription:
-
-```sh
-curl -X POST http://127.0.0.1:8121/api/webhooks/<id>/test \
-  -H "Authorization: Bearer $TOKEN"
-```
-
-## CLI Maintenance
-
-```sh
-godrive status
-godrive verify
-godrive reindex
-godrive reindex --user alice
-godrive preview-warmup
-godrive preview-cache clear
-godrive uploads cleanup --ttl 48h
-godrive admin create --username admin --password 'change-me' --root ./var/data/admin
-godrive admin reset-password --username admin --password 'new-password'
-```
-
-## Security Checks
-
-The GitHub `Security` workflow runs weekly and on manual dispatch. It covers Go vulnerability checks, npm audit, OSV lockfile scans for npm/Pub dependencies, and an optional Anchore/Grype scan of the Docker image. Dependabot is configured for GitHub Actions, Go modules, npm, Pub, and Docker base images.
-
-Please report suspected vulnerabilities privately. See [SECURITY.md](SECURITY.md).
-
-Local release checks:
-
-```sh
-make security        # govulncheck, npm audit, OSV lockfile scan
-make security-docker # Docker build + Grype image scan
-```
-
-## Environment Variables
-
-| Variable | Default | Description |
-|---|---|---|
-| `GODRIVE_ADDR` | `127.0.0.1:8080` | HTTP listen address |
-| `GODRIVE_DATA_ROOT` | `./var/data` | User files root |
-| `GODRIVE_APPDATA_DIR` | `./var/appdata` | DB, trash, uploads, previews |
-| `GODRIVE_DB_PATH` | `{appdata}/godrive.sqlite` | SQLite database path |
-| `GODRIVE_BOOTSTRAP_ADMIN_USER` | `admin` | First-boot admin username |
-| `GODRIVE_BOOTSTRAP_ADMIN_PASSWORD` | _(none)_ | First-boot admin password (ignored after admin exists) |
-| `GODRIVE_BOOTSTRAP_ADMIN_ROOT` | `{data}/admin` | First-boot admin home root |
-| `GODRIVE_SESSION_TTL` | `720h` | Session lifetime |
-| `GODRIVE_COOKIE_SECURE` | `false` | Set `true` behind HTTPS |
-| `GODRIVE_COOKIE_SAMESITE` | `strict` | Browser cookie SameSite policy: `strict`, `lax`, or `none`. `none` requires `GODRIVE_COOKIE_SECURE=true`. |
-| `GODRIVE_HSTS` | `false` | Send `Strict-Transport-Security: max-age=31536000`. Automatically enabled when `GODRIVE_COOKIE_SECURE=true`; enable explicitly when HTTPS is terminated by a trusted reverse proxy and secure cookies are handled elsewhere. |
-| `GODRIVE_ENABLE_WATCHER` | `true` | fsnotify watcher for external changes |
-| `GODRIVE_RECONCILE_INTERVAL` | `24h` | Full reconciliation scan interval (`0` disables) |
-| `GODRIVE_UPLOAD_TTL` | `48h` | Incomplete TUS upload expiry (`0` disables cleanup) |
-| `GODRIVE_PREVIEW_WORKERS` | `0` | Thumbnail worker count (`0` = auto: half CPUs, 2–64) |
-| `GODRIVE_PREVIEW_TIMEOUT` | `45s` | Per-file timeout for external preview tools |
-| `GODRIVE_PREVIEW_DIR` | `{appdata}/previews` | Rebuildable thumbnail cache |
-| `GODRIVE_UPLOAD_DIR` | `{appdata}/uploads` | TUS staging area |
-| `GODRIVE_TRASH_DIR` | `{appdata}/trash` | Trash storage (durable — back up) |
-| `GODRIVE_MAX_UPLOAD_BYTES` | `0` | Max declared TUS upload size in bytes (`0` = unlimited) |
-| `GODRIVE_WEBHOOK_ALLOW_HTTP` | `false` | Allow non-HTTPS webhook URLs. Keep `false` for internet-facing deployments; set `true` only for trusted local networks. |
-| `GODRIVE_WEBHOOK_ALLOW_PRIVATE` | `false` | Allow webhook delivery to private, loopback, link-local, and other non-public IP ranges. Useful for LAN automation, but unsafe for public demo instances. |
-| `GODRIVE_DEMO_MODE` | `false` | Disable dangerous public-demo surfaces such as WebDAV, admin APIs, webhooks, uploads, trash mutations, API keys, and file writes. |
-| `GODRIVE_DEV_LATENCY` | _(none)_ | Inject fake API latency, e.g. `10ms-25ms` |
-
-## Volume Categories (Backup Guide)
-
-Preview tools run with bounded wall-clock time, capped command output, isolated temp HOME/XDG/TMP directories, process-group cleanup, and, when the host provides `prlimit`, CPU/address-space/output-file/open-file resource limits. `prlimit` is included in the Docker runtime image through util-linux on Debian-based images; bare-metal installs should provide it for the same hard limits.
-
-```text
-/data/users/alice     → user files               BACK UP
-/appdata/godrive.db   → durable app state        BACK UP
-/appdata/trash/       → durable app state        BACK UP
-/appdata/previews/    → rebuildable cache        safe to delete
-/appdata/uploads/     → in-progress TUS uploads  safe to delete when server is down
-```
-
-## API Summary
-
-```text
-POST   /api/auth/login
-POST   /api/auth/logout
-GET    /api/me
-
-GET    /api/files/list?path=&offset=&limit=
-GET    /api/files/search?q=&limit=
-POST   /api/files/mkdir
-GET    /api/files/download?path=
-GET    /api/files/raw?path=
-GET    /api/files/text?path=
-GET    /api/files/thumbnail?path=&size=
-POST   /api/files/move
-DELETE /api/files?path=
-POST   /api/files/bulk/delete
-POST   /api/files/bulk/move
-POST   /api/files/bulk/download
-
-ALL    /api/tus/*
-
-GET    /api/trash
-POST   /api/trash/{id}/restore
-DELETE /api/trash/{id}
-
-GET    /api/admin/users
-POST   /api/admin/users
-PATCH  /api/admin/users/{id}
-POST   /api/admin/users/{id}/password
-GET    /api/admin/stats
-GET    /api/admin/jobs/current
-POST   /api/admin/jobs/reindex
-POST   /api/admin/jobs/preview-warmup
-DELETE /api/admin/preview-cache
-
-GET    /api/webhooks
-POST   /api/webhooks
-DELETE /api/webhooks/{id}
-POST   /api/webhooks/{id}/test
-```
-
-Bearer token auth skips CSRF. Cookie auth uses `SameSite=Strict` by default and requires `X-CSRF-Token` on mutating requests. The session cookie is `HttpOnly`; the CSRF cookie remains readable by the browser client so it can echo the token in the request header.
-
-```text
-GET/PUT/DELETE/PROPFIND/...  /dav/{path}   WebDAV mount (per-user home root)
-```
-
-WebDAV supports Basic Auth for native clients such as Finder, iOS Files, and rclone. Bearer tokens also work. Browser cookie auth is accepted for WebDAV reads, but mutating WebDAV methods require `X-CSRF-Token`; Basic/Bearer auth is recommended for WebDAV clients. Repeated failed password and token authentication attempts are rate-limited per client IP.
-
-## Quality Gate
-
-```sh
-make check    # fmt-check + vet + golangci-lint + test + web-test + web-build
-```
-
-Individual targets:
-
-```sh
-make test           # Go unit tests
-make test-race      # with race detector
-GOCACHE=/tmp/godrive-gocache go test ./internal/store -bench BenchmarkFileIndex400k -run '^$'
-make web-test       # Vitest frontend tests
-make web-check      # svelte-check type checking
-make web-e2e        # Playwright browser tests with isolated backend/frontend servers
-make mobile-test    # Flutter tests
-```
-
-Before putting real data behind the server, run the release gates:
-
-- [Feature support matrix](docs/feature-support.md)
-- [Security audit plan](docs/security-audit.md)
-- [Manual test plan](docs/manual-test-plan.md)
+See [Local CI and GitHub Actions](docs/ci-local.md) for `act` and workflow validation.
 
 ## Contributing
 
-Contributions are welcome once the repository is public. Start with [CONTRIBUTING.md](CONTRIBUTING.md), use the issue and pull request templates, and report vulnerabilities privately through [SECURITY.md](SECURITY.md).
-
-## License
+Issues and pull requests are welcome once the repository is public. Please read [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 goDrive is released under the [MIT License](LICENSE).

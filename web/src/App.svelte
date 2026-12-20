@@ -95,6 +95,7 @@
   type TreeRow = FileEntry & { level: number };
   type SortOption = "name_asc" | "name_desc" | "modified_desc" | "modified_asc" | "size_desc" | "size_asc" | "type_asc";
   type FileTypeFilter = "all" | "folders" | "images" | "videos" | "documents" | "text" | "3d" | "other";
+  type SnippetPart = { text: string; mark: boolean };
   type ActionDialog = {
     kind: "create" | "rename" | "move" | "delete";
     title: string;
@@ -156,6 +157,7 @@
   let viewerText: TextPreview | null = null;
   let viewerTextLoading = false;
   let viewerTextError = "";
+  let viewerTextRequest = 0;
   let viewerZoom = 1;
   let viewerOriginal = false;
   let editorMode = false;
@@ -635,6 +637,7 @@
   }
 
   async function openViewer(entry: FileEntry) {
+    const requestId = ++viewerTextRequest;
     selectedIds = [entry.path];
     anchorId = entry.path;
     viewerFile = entry;
@@ -653,16 +656,24 @@
     if (entry.preview_kind === "text" || entry.preview_kind === "markdown") {
       viewerTextLoading = true;
       try {
-        viewerText = await fetchTextPreview(entry.path);
+        const text = await fetchTextPreview(entry.path);
+        if (requestId === viewerTextRequest && viewerFile?.path === entry.path) {
+          viewerText = text;
+        }
       } catch (err) {
-        viewerTextError = messageFromError(err);
+        if (requestId === viewerTextRequest && viewerFile?.path === entry.path) {
+          viewerTextError = messageFromError(err);
+        }
       } finally {
-        viewerTextLoading = false;
+        if (requestId === viewerTextRequest && viewerFile?.path === entry.path) {
+          viewerTextLoading = false;
+        }
       }
     }
   }
 
   function closeViewer() {
+    viewerTextRequest++;
     viewerFile = null;
     viewerText = null;
     viewerTextError = "";
@@ -1483,6 +1494,22 @@
     return `${size.toFixed(1)} PB`;
   }
 
+  function snippetParts(snippet: string): SnippetPart[] {
+    const parts: SnippetPart[] = [];
+    let mark = false;
+    for (const token of snippet.split(/(<\/?mark>)/gi)) {
+      const lower = token.toLowerCase();
+      if (lower === "<mark>") {
+        mark = true;
+      } else if (lower === "</mark>") {
+        mark = false;
+      } else if (token) {
+        parts.push({ text: token, mark });
+      }
+    }
+    return parts;
+  }
+
   function formatDate(value: string) {
     return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   }
@@ -1873,7 +1900,13 @@
                   <div class="search-result-body">
                     <span class="search-result-name">{result.name}</span>
                     <span class="search-result-path">{result.path}</span>
-                    {#if result.snippet}<span class="search-result-snippet">{@html result.snippet}</span>{/if}
+                    {#if result.snippet}
+                      <span class="search-result-snippet">
+                        {#each snippetParts(result.snippet) as part}
+                          {#if part.mark}<mark>{part.text}</mark>{:else}{part.text}{/if}
+                        {/each}
+                      </span>
+                    {/if}
                   </div>
                   <span class="search-result-kind">{result.type === "dir" ? "Folder" : fileTypeLabel(result)}</span>
                 </button>

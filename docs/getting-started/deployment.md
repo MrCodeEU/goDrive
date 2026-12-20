@@ -2,7 +2,7 @@
 
 ## Docker (recommended)
 
-Production images publish to `ghcr.io/<owner>/godrive` on `v*` tags. Multi-arch: `amd64` and `arm64`.
+Production images publish to `ghcr.io/mrcodeeu/godrive` on `v*` tags. Multi-arch: `amd64` and `arm64`.
 
 ```bash
 # Edit volume paths in deploy/docker-compose.yml first
@@ -16,6 +16,8 @@ Volume layout:
 | `/data` | User files — back this up |
 | `/appdata` | Database, trash, upload staging — back this up |
 | `/cache` | Preview thumbnails — rebuildable, no backup needed |
+
+The production image runs as UID/GID `10001`. Ensure host-mounted `/data` and `/appdata` paths are writable by that ID, for example by setting ownership or ACLs before first start.
 
 ## Reverse Proxy
 

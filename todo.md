@@ -105,11 +105,12 @@ This list tracks the remaining work before goDrive is ready to publish as an ope
   - Device reboot.
   - Network interruption and retry.
   - Stale background task reconciliation.
-- [ ] Create store privacy materials.
-  - Privacy policy.
-  - Data safety answers for Play Store.
-  - App Privacy answers for App Store.
-  - Explain self-hosted server URL, auth token storage, uploads, and optional camera/photo/file access.
+- [x] Create store privacy materials.
+  - [x] Privacy policy draft.
+  - [x] Data safety answers for Play Store.
+  - [x] App Privacy answers for App Store.
+  - [x] Explain self-hosted server URL, auth token storage, uploads, and optional camera/photo/file access.
+  - Remaining before public submission: replace support URL, privacy URL, and reviewer demo credentials.
 - [ ] Add release CI for mobile.
   - [x] Android release build.
   - [x] Android GitHub Release artifact upload on `v*` tags.
