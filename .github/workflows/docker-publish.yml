@@ -15,6 +15,9 @@ on:
       - '.github/workflows/docker-publish.yml'
     tags:
       - "v*"
+  schedule:
+    # weekly rebuild so base-image security fixes reach the demo image
+    - cron: '17 3 * * 1'
   workflow_dispatch:
     inputs:
       deploy_demo:
@@ -93,6 +96,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # scheduled runs skip the layer cache, otherwise apt/apk layers stay frozen
+          no-cache: ${{ github.event_name == 'schedule' }}
           cache-from: type=gha,scope=demo
           cache-to: type=gha,mode=max,scope=demo
           platforms: ${{ steps.platforms.outputs.value }}
@@ -104,7 +109,7 @@ jobs:
         run: gh api --method PATCH /user/packages/container/godrive-demo -f visibility=public
 
       - name: Trigger homelab demo deployment
-        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_demo) }}
+        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy_demo) }}
         env:
           DISPATCH_TOKEN: ${{ secrets.DISPATCH_TOKEN }}
           SOURCE_SHA: ${{ steps.source.outputs.sha }}

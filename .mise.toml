@@ -1,5 +1,5 @@
 [tools]
-go = "1.26.2"
+go = "1.27.5"
 java = "temurin-21"
-node = "22"
+node = "26"
 flutter = "3.44.0"
