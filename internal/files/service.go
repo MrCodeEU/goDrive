@@ -410,9 +410,16 @@ func (s *Service) WriteContent(user store.User, logical string, body io.Reader, 
 		return ErrContentTooLarge
 	}
 
-	tmp := resolved.Physical + ".godrive-edit.tmp"
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
+	dir := filepath.Dir(resolved.Physical)
+	base := filepath.Base(resolved.Physical)
+	f, err := os.CreateTemp(dir, "."+base+".godrive-edit-*.tmp")
 	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	if err := f.Chmod(0o640); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
 		return err
 	}
 	written, err := io.Copy(f, io.LimitReader(body, maxBytes+1))

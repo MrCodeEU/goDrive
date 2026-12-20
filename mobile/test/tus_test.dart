@@ -47,7 +47,29 @@ void main() {
       });
 
       final url = await tus.create('/uploads', 'hello.txt', 13);
-      expect(url, '/api/tus/abc123');
+      expect(url, 'https://drive.example.com/api/tus/abc123');
+    });
+
+    test('same-origin absolute Location is accepted', () async {
+      final tus = tusClient((_) async => http.Response('', 201,
+          headers: {'location': 'https://drive.example.com/api/tus/abc123'}));
+
+      final url = await tus.create('/uploads', 'hello.txt', 13);
+      expect(url, 'https://drive.example.com/api/tus/abc123');
+    });
+
+    test('cross-origin Location is rejected', () async {
+      final tus = tusClient((_) async => http.Response('', 201,
+          headers: {'location': 'https://evil.example/api/tus/abc123'}));
+
+      expect(
+        () => tus.create('/uploads', 'hello.txt', 13),
+        throwsA(isA<ApiException>().having(
+          (e) => e.message,
+          'message',
+          'Upload endpoint returned a cross-origin Location',
+        )),
+      );
     });
 
     test('non-201 response throws ApiException', () async {

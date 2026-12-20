@@ -101,13 +101,6 @@ class ShareViewController: SLComposeServiceViewController {
 
     private func openHostApp() {
         guard let url = URL(string: "ShareMedia-\(bundleId):share") else { return }
-        var responder: UIResponder? = self
-        while let r = responder {
-            if let app = r as? UIApplication {
-                app.open(url, options: [:], completionHandler: nil)
-                return
-            }
-            responder = r.next
-        }
+        extensionContext?.open(url, completionHandler: nil)
     }
 }

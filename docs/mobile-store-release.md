@@ -166,8 +166,8 @@ The remaining CI work is:
 
 1. Import the distribution certificate into a temporary macOS keychain.
 2. Install both provisioning profiles.
-3. Build the Runner app and Share Extension with manual signing.
-4. Embed `ShareExtension.appex` into `Runner.app`.
+3. Build the Runner app with its embedded Share Extension target using manual signing.
+4. Verify `ShareExtension.appex` is present in `Runner.app/PlugIns`.
 5. Export a signed App Store Connect IPA.
 6. Upload with `Apple-Actions/upload-testflight-build@v3`.
 
@@ -201,6 +201,11 @@ Prepare before requesting public review:
 - Apple App Privacy answers.
 - Test credentials or reviewer instructions for a self-hosted server.
 - Clear explanation that users connect to their own goDrive server.
+
+Draft privacy and store-review answers live in:
+
+- [Privacy Policy Draft](privacy-policy.md)
+- [Store Privacy And Review Draft](store-privacy.md)
 
 ## Pre-Release Technical Gates
 

@@ -212,11 +212,11 @@ private final class IOSBackgroundUploader: NSObject, URLSessionDelegate, URLSess
     guard let location = header(response, "Location"), !location.isEmpty else {
       throw UploadError.message("Upload endpoint did not return Location")
     }
-    return location
+    return try resolveURL(baseUrl: request.baseUrl, tusURL: location)
   }
 
   private func fetchOffset(request: UploadRequest, tusURL: String) throws -> Int64 {
-    guard let url = URL(string: resolveURL(baseUrl: request.baseUrl, tusURL: tusURL)) else {
+    guard let url = URL(string: try resolveURL(baseUrl: request.baseUrl, tusURL: tusURL)) else {
       throw UploadError.message("Invalid TUS URL")
     }
     var urlRequest = URLRequest(url: url)
@@ -241,7 +241,7 @@ private final class IOSBackgroundUploader: NSObject, URLSessionDelegate, URLSess
   }
 
   private func schedulePatch(request: UploadRequest, tusURL: String, offset: Int64) throws {
-    guard let url = URL(string: resolveURL(baseUrl: request.baseUrl, tusURL: tusURL)) else {
+    guard let url = URL(string: try resolveURL(baseUrl: request.baseUrl, tusURL: tusURL)) else {
       throw UploadError.message("Invalid TUS URL")
     }
 
@@ -269,7 +269,7 @@ private final class IOSBackgroundUploader: NSObject, URLSessionDelegate, URLSess
         offset: offset,
         tusUrl: tusURL,
         bodyPath: bodyURL.path,
-        removeBodyWhenDone: bodyURL.path != source.path,
+        removeBodyWhenDone: true,
         createdAt: Date().timeIntervalSince1970
       )
     )
@@ -277,12 +277,17 @@ private final class IOSBackgroundUploader: NSObject, URLSessionDelegate, URLSess
   }
 
   private func uploadBodyURL(source: URL, request: UploadRequest, offset: Int64) throws -> URL {
-    if offset <= 0 {
-      return source
-    }
-
     let destination = FileManager.default.temporaryDirectory
       .appendingPathComponent("godrive-\(request.id)-\(offset).upload")
+    if FileManager.default.fileExists(atPath: destination.path) {
+      try FileManager.default.removeItem(at: destination)
+    }
+
+    if offset <= 0 {
+      try FileManager.default.copyItem(at: source, to: destination)
+      return destination
+    }
+
     FileManager.default.createFile(atPath: destination.path, contents: nil)
 
     let input = try FileHandle(forReadingFrom: source)
@@ -456,11 +461,29 @@ private final class IOSBackgroundUploader: NSObject, URLSessionDelegate, URLSess
     UserDefaults.standard.set(data, forKey: taskKey)
   }
 
-  private func resolveURL(baseUrl: String, tusURL: String) -> String {
-    if tusURL.hasPrefix("http://") || tusURL.hasPrefix("https://") {
-      return tusURL
+  private func resolveURL(baseUrl: String, tusURL: String) throws -> String {
+    guard let base = URL(string: baseUrl.trimmedTrailingSlash),
+          let resolved = URL(string: tusURL, relativeTo: base)?.absoluteURL,
+          resolved.scheme == base.scheme,
+          resolved.host == base.host,
+          effectivePort(resolved) == effectivePort(base) else {
+      throw UploadError.message("Upload endpoint returned a cross-origin Location")
     }
-    return baseUrl.trimmedTrailingSlash + tusURL
+    return resolved.absoluteString
+  }
+
+  private func effectivePort(_ url: URL) -> Int? {
+    if let port = url.port {
+      return port
+    }
+    switch url.scheme?.lowercased() {
+    case "http":
+      return 80
+    case "https":
+      return 443
+    default:
+      return nil
+    }
   }
 
   private func header(_ response: HTTPURLResponse, _ name: String) -> String? {
