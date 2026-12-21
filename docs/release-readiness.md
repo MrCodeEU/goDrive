@@ -17,7 +17,7 @@ goDrive is pre-release. This page summarizes the remaining gates before public p
 - Verify reverse-proxy HTTPS deployment with `GODRIVE_COOKIE_SECURE=true`.
 - Run large-tree/indexing performance smoke tests.
 - Confirm no secrets, local databases, generated scratch files, or private paths are committed.
-- Finalize release notes in [CHANGELOG.md](../CHANGELOG.md).
+- Finalize release notes in [CHANGELOG.md](https://github.com/MrCodeEU/goDrive/blob/main/CHANGELOG.md).
 
 ## Mobile Store Blockers
 
@@ -26,4 +26,4 @@ goDrive is pre-release. This page summarizes the remaining gates before public p
 - Review and publish the draft privacy materials in [Privacy Policy Draft](privacy-policy.md) and [Store Privacy And Review Draft](store-privacy.md), then replace support/reviewer placeholders.
 - Generate final screenshots under `docs/assets/screenshots/` and store-specific assets under the eventual store asset directory.
 
-The detailed task list remains in [todo.md](../todo.md).
+The detailed task list remains in [todo.md](https://github.com/MrCodeEU/goDrive/blob/main/todo.md).
