@@ -57,7 +57,7 @@ jobs:
 
   lockfile-osv:
     name: Lockfile OSV scan
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.3.8
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.8.0
     permissions:
       actions: read
       contents: read
@@ -88,7 +88,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Anchore image scan
-        uses: anchore/scan-action@v7.4.0
+        uses: anchore/scan-action@v7.4.3
         continue-on-error: true
         with:
           image: godrive:security
