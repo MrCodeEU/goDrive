@@ -26,12 +26,12 @@
     "three": "^0.185.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
-    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@playwright/test": "^1.66.1",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/three": "^0.184.1",
-    "svelte-check": "^4.8.1",
+    "svelte-check": "^4.8.2",
     "typescript": "^6.0.3",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^4.1.12"
   }
 }
