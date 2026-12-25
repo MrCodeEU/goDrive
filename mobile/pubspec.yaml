@@ -11,18 +11,18 @@ dependencies:
     sdk: flutter
 
   # HTTP
-  http: ^1.2.0
+  http: ^1.7.0
 
   # Auth / persistence
-  flutter_secure_storage: ^11.0.0
-  shared_preferences: ^2.3.2
+  flutter_secure_storage: ^11.2.0
+  shared_preferences: ^2.5.6
 
   # State
-  provider: ^6.1.2
+  provider: ^6.1.6
 
   # File / image picking
   file_picker: ^12.0.0-beta.5
-  image_picker: ^1.1.2
+  image_picker: ^1.2.4
 
   # Image display
   cached_network_image: ^3.4.1
@@ -31,16 +31,16 @@ dependencies:
 
   # Video playback
   video_player: ^2.9.1
-  chewie: ^1.14.1
+  chewie: ^1.18.1
 
   # PDF / external viewer
-  url_launcher: ^6.3.1
+  url_launcher: ^6.3.3
 
   # Keep screen on during active uploads
   wakelock_plus: ^1.6.1
 
   # Android share-sheet integration
-  receive_sharing_intent: ^1.8.1
+  receive_sharing_intent: ^1.9.0
 
 dev_dependencies:
   flutter_test:
